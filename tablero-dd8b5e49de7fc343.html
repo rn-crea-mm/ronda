@@ -135,6 +135,21 @@ footer{border-top:1px solid var(--line);padding-top:14px}
 .stw small{font-size:.62rem;color:var(--mut);white-space:nowrap}
 .stk.thin i{height:7px}
 .stkr>div:last-child{min-width:0}
+.hb{display:grid;gap:8px;margin-top:4px}
+.hbr{display:grid;grid-template-columns:6.4rem 1fr;gap:8px;align-items:start}
+.hbr .nm{font-size:.8rem;font-weight:600;line-height:1.2;overflow-wrap:anywhere;padding-top:1px}
+.hbr.me .nm{color:var(--me)}.hbr.tot .nm{color:var(--hd)}
+.hbl{display:flex;align-items:center;gap:6px;height:13px;margin-bottom:2px}
+.hbl i{display:block;height:9px;border-radius:2px;min-width:2px}
+.hbl b{font:600 .68rem system-ui;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.hbr.me .hbl b{color:var(--me)}
+.pbw{display:grid;gap:8px;margin-top:4px}
+.pbr{display:grid;grid-template-columns:6.4rem 1fr;gap:8px;align-items:start}
+.pbr .nm{font-size:.8rem;font-weight:600;line-height:1.2}.pbr.tot .nm{color:var(--hd)}
+.pbl{display:grid;grid-template-columns:1fr 2.6rem;gap:6px;align-items:center;margin-bottom:3px}
+.pbl b{font:600 .72rem system-ui;text-align:right;font-variant-numeric:tabular-nums}
+.pb{height:11px;border-radius:3px;background:var(--line);overflow:hidden}.pb i{display:block;height:100%;background:var(--grp)}.pb.me i{background:var(--me)}
+.pbr.tot .pb{height:14px}
 </style></head><body><div class="hero"><div class="in"><div class="eye">CREA Monte Maíz</div><h1>DASHBOARD RONDA DE NOVEDADES CREA MONTE MAIZ</h1><p class="sub" id="sub"></p></div></div>
 <div class="wrap">
 <div class="ctl">
@@ -282,7 +297,7 @@ function vComercial(){const g=G(),m=hasMe()?M():null;let h=meNotice();
   row('Ingreso/ha u$s',m&&tot.m.sup>0?tot.m.ing/tot.m.sup:null,tot.g.sup>0?tot.g.ing/tot.g.sup:null,num,0)+`</div></div></div>`;
  return h}
 // ---- vista: COMPARATIVO entre rondas ----
-function vComparativo(){let h=meNotice();const v=VIEWS.find(x=>x.k===S.cv)||VIEWS[0];h+=chips(VIEWS,v.k,'cv');
+function vComparativo0(){let h=meNotice();const v=VIEWS.find(x=>x.k===S.cv)||VIEWS[0];h+=chips(VIEWS,v.k,'cv');
  const rs=[S.ronda,S.c1,S.c2].filter(Boolean);
  if(!S.c1&&!S.c2)h+=`<div class="warn">Elegí una ronda en “Comparar con” (arriba) para ver el comparativo.</div>`;
  const tbl=(title,rowsOf,withEmp)=>{const A=stV(rowsOf(S.ronda),v),B=S.c1?stV(rowsOf(S.c1),v):null,C=S.c2?stV(rowsOf(S.c2),v):null;
@@ -357,6 +372,10 @@ function detailHTML(v){const g=G(),m=hasMe()?M():null;const A=stV(g,v),B=m?stV(m
  const emps=[...new Set(g.map(o=>o.e))].map(e=>({e,s:stV(g.filter(o=>o.e===e),v)})).filter(x=>x.s.sup>0).sort((a,b)=>(b.s.rinde??-1)-(a.s.rinde??-1));
  const mx=Math.max(...emps.map(x=>x.s.rinde||0),A.rinde||0,1);
  h+=`<h2>Ranking de rinde por empresa</h2><p class="note">La línea negra es el promedio del grupo.</p><div class="rk">`+emps.map((x,i)=>`<div class="i ${x.e===S.emp?'me':''}"><span class="p">${i+1}</span><span class="nm">${esc(x.e)}</span><span class="vv">${nf(x.s.rinde,1)}<small style="font:.7rem system-ui;color:var(--mut)"> qq/ha</small></span><div class="b"><i style="width:${x.s.rinde==null?0:Math.max(1.5,x.s.rinde/mx*100)}%"></i><u style="left:${(A.rinde||0)/mx*100}%"></u></div></div>`).join('')+`</div>`;
+ // barras por empresa
+ {const rs=rsSel(),sers=sersSel();const ser=f=>[{l:'Grupo',cls:'tot',v:rs.map(r=>{const s=stV(rowsR(r),v);return s.sup>0?s[f]:null})},...emps.map(x=>({l:x.e,cls:x.e===S.emp?'me':'',v:rs.map(r=>{const rr=rowsE(r,x.e);if(!rr.length)return null;const s=stV(rr,v);return s.sup>0?s[f]:null})}))];
+  if(rs.length>1)h+=`<h2>Rinde por empresa y ronda (qq/ha)</h2>`+hbars(ser('rinde'),sers,1);
+  h+=`<h2>Ventas por empresa (qq/ha)</h2>`+hbars(ser('ventas'),sers,1)+`<h2>Precio de venta por empresa (u$s/tn)</h2>`+hbars(ser('precio'),sers,0)}
  // historial
  const rounds=ROUNDS.filter(r=>stV(rowsR(r),v).sup>0);const gS=rounds.map(r=>stV(rowsR(r),v)),mS=S.emp?rounds.map(r=>{const x=rowsE(r,S.emp);return x.length?stV(x,v):null}):null;
  const mk=(f,sc=1)=>[{c:'var(--grp)',v:gS.map(s=>s[f]==null?null:s[f]*sc)},...(mS?[{c:'var(--me)',v:mS.map(s=>s&&s[f]!=null&&s.sup>0?s[f]*sc:null)}]:[])];
@@ -376,13 +395,13 @@ const HATCH='repeating-linear-gradient(135deg,rgba(255,255,255,.55) 0 2px,transp
 // base = superficie física (= cultivos de 1ra + cultivos de 2da). El invierno (trigo, otros) es la misma tierra que luego lleva la 2da: no suma.
 function mixOf(rows){const a=SUMK.map(k=>rows.reduce((x,o)=>x+o[k][0],0));const b=a.reduce((x,y)=>x+y,0);if(!(b>0))return null;
  const tr=rows.reduce((x,o)=>x+o.trigo[0],0),oi=rows.reduce((x,o)=>x+o.otroinv[0],0);return{a:a.map(v=>v/b),tr:tr/b,oi:oi/b,w:(tr+oi)/b,base:b}}
-function stackCols(el,rounds,data,title){const w=Math.max(300,el.clientWidth-16),hgt=200,m={t:8,r:8,b:26,l:38};const iw=w-m.l-m.r,ih=hgt-m.t-m.b,bw=iw/rounds.length;
+function stackCols(el,rounds,data,title,KS=SUMK,LB=SUML,PL=PALK,hz=is2){const w=Math.max(300,el.clientWidth-16),hgt=200,m={t:8,r:8,b:26,l:38};const iw=w-m.l-m.r,ih=hgt-m.t-m.b,bw=iw/rounds.length;
  let s=`<svg viewBox="0 0 ${w} ${hgt}" width="100%" role="img" aria-label="${title}"><defs><pattern id="ht" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="6" fill="rgba(255,255,255,.55)"/></pattern></defs>`;
  [0,.5,1].forEach(v=>{const y=m.t+ih*(1-v);s+=`<line x1="${m.l}" x2="${w-m.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">${Math.round(v*100)}%</text>`});
- const step=Math.max(1,Math.ceil(50/bw));
+ const step=Math.max(1,Math.ceil(68/bw));
  rounds.forEach((r,i)=>{const x=m.l+i*bw;if(r===S.ronda||(i%step===0&&Math.abs(i-rounds.indexOf(S.ronda))>=Math.max(1,step*.8)))s+=`<text x="${x+bw/2}" y="${hgt-8}" text-anchor="middle">${rl(r)}</text>`;
   const d=data[i];if(!d)return;let acc=0;
-  SUMK.forEach((k,j)=>{const v=d.a[j];if(v>0){const y=m.t+ih*(1-acc-v),hh=ih*v,tt=`<title>${rl(r)} · ${SUML[k]}: ${nf(v*100,1)}%</title>`;s+=`<rect x="${x+bw*.1}" y="${y}" width="${bw*.8}" height="${hh}" fill="${PALK[k]}">${tt}</rect>`;if(is2(k))s+=`<rect x="${x+bw*.1}" y="${y}" width="${bw*.8}" height="${hh}" fill="url(#ht)">${tt}</rect>`}acc+=v});
+  KS.forEach((k,j)=>{const v=d.a[j];if(v>0){const y=m.t+ih*(1-acc-v),hh=ih*v,tt=`<title>${rl(r)} · ${LB[k]}: ${nf(v*100,1)}%</title>`;s+=`<rect x="${x+bw*.1}" y="${y}" width="${bw*.8}" height="${hh}" fill="${PL[k]}">${tt}</rect>`;if(hz(k))s+=`<rect x="${x+bw*.1}" y="${y}" width="${bw*.8}" height="${hh}" fill="url(#ht)">${tt}</rect>`}acc+=v});
   if(r===S.ronda)s+=`<rect x="${x+bw*.1-1}" y="${m.t-1}" width="${bw*.8+2}" height="${ih+2}" fill="none" stroke="var(--fg)" stroke-width="1.5"/>`});
  return s+'</svg>'}
 function supHTML(){const g=G(),m=hasMe()?M():null;
@@ -421,9 +440,51 @@ const leg=`<div class="legend" style="gap:6px 12px">`+SUMK.map(k=>`<span><i styl
  return h}
 function openSup(){S.det='__sup';const sh=document.getElementById('sheet');sh.innerHTML='<div class="panel">'+supHTML()+'</div>';sh.classList.add('on');sh.scrollTop=0;document.body.style.overflow='hidden'}
 function openAny(k){k==='__sup'?openSup():openDetail(k)}
+
+// ---- helpers de la presentación (canasta, barras por empresa) ----
+const CAN=[{k:'trigo',l:'Trigo',c:['trigo']},{k:'otroinv',l:'Otro cult. invierno',c:['otroinv']},{k:'maiz_t',l:'Maíz temprano',c:['maiz_t']},{k:'maiz_tard',l:'Maíz tardío',c:['maiz_tard']},{k:'maiz_2da',l:'Maíz de 2da',c:['maiz_2da']},{k:'soja',l:'Soja (1ra + 2da)',c:['soja1','soja2']},{k:'mani',l:'Maní',c:['mani']},{k:'girasol',l:'Girasol',c:['girasol']},{k:'sorgo',l:'Sorgo',c:['sorgo']}];
+const CANK=CAN.map(x=>x.k),CANL=Object.fromEntries(CAN.map(x=>[x.k,x.l])),PALC={...PALK,soja:PALK.soja1};
+const RC=['var(--hd)','#6f8fb3','#bccbdc'];
+const tnOf=(rows,x)=>x.c.reduce((a,k)=>a+stC(rows,k).prod,0);
+function canMix(rows){const tn=CAN.map(x=>tnOf(rows,x));const t=tn.reduce((x,y)=>x+y,0);return t>0?{a:tn.map(v=>v/t),tn,t}:null}
+const rsSel=()=>[S.ronda,S.c1,S.c2].filter(Boolean);
+const sersSel=()=>rsSel().map((r,i)=>({n:rl(r),c:RC[i]}));
+function hbars(cats,sers,d){const mx=Math.max(1e-9,...cats.flatMap(c=>c.v.filter(x=>x!=null)));
+ return`<div class="legend">`+sers.map(s=>`<span><i style="background:${s.c}"></i>${esc(s.n)}</span>`).join('')+`</div><div class="hb">`+
+ cats.map(c=>`<div class="hbr${c.cls?' '+c.cls:''}"><span class="nm">${esc(c.l)}</span><div>`+c.v.map((v,i)=>`<div class="hbl"><i style="width:${v==null?0:Math.max(.8,v/mx*100)}%;background:${sers[i].c}"></i><b>${v==null?'–':nf(v,d)}</b></div>`).join('')+`</div></div>`).join('')+`</div>`}
+function stkSimple(rows,KS,LB,PL,hz){return`<div class="stkw">`+rows.map(r=>`<div class="stkr ${r.cls||''}"><span class="nm">${esc(r.n)}</span><div class="stk">`+(r.a?r.a.map((v,j)=>{const k=KS[j];return v>0?`<i style="width:${v*100}%;background-color:${PL[k]};${hz&&hz(k)?`background-image:${HATCH};`:''}" title="${esc(LB[k])}: ${nf(v*100,1)}%">${v>=.07?Math.round(v*100)+'%':''}</i>`:''}).join(''):'')+`</div></div>`).join('')+`</div>`}
+function legK(KS,LB,PL,hz){return`<div class="legend" style="gap:6px 12px">`+KS.map(k=>`<span><i style="background:${PL[k]}${hz&&hz(k)?`;background-image:${HATCH}`:''}"></i>${esc(LB[k])}</span>`).join('')+`</div>`}
+// ---- vista: CANASTA ----
+function vCanasta(){const g=G(),m=hasMe()?M():null;let h=meNotice();const rs=rsSel(),sers=sersSel();
+ const tbl=rowsOf=>CAN.map(x=>({l:x.l,v:rs.map(r=>{const t=tnOf(rowsOf(r),x);return t>0?t:null})})).filter(c=>c.v.some(x=>x!=null));
+ h+=`<h2>Canasta de granos obtenible · Grupo (tn)</h2><p class="note">Producción estimada = superficie × rinde informado. Se compara con las rondas elegidas en “Comparar con” (por defecto la ronda anterior y la misma de un año atrás). Las rondas con pocos rindes cargados muestran canastas más chicas.</p>`+hbars(tbl(r=>rowsR(r)),sers,0);
+ if(m)h+=`<h2>Canasta de ${esc(S.emp)} (tn)</h2>`+hbars(tbl(r=>rowsE(r,S.emp)),sers,0);
+ // vendido
+ const vend=rows=>{const a=VIEWS.map(v=>{const s=stV(rows,v);return{l:v.l,p:s.pctv,prod:s.prod}}).filter(x=>x.prod>0);const P=a.reduce((x,y)=>x+y.prod,0),V=a.reduce((x,y)=>x+(y.p||0)*y.prod,0);return{a,tot:P>0?V/P:null}};
+ const vg=vend(g),vm=m?vend(m):null;
+ const pb=(p,cls)=>`<div class="pbl"><div class="pb ${cls}"><i style="width:${p==null?0:Math.min(100,p*100)}%"></i></div><b>${p==null?'–':Math.round(p*100)+'%'}</b></div>`;
+ const rowsV=[...vg.a.map(x=>({l:x.l,g:x.p,m:vm?(vm.a.find(y=>y.l===x.l)||{}).p:null})),{l:'TOTAL',g:vg.tot,m:vm?vm.tot:null,tot:1}];
+ h+=`<h2>% de la canasta vendido / con precio</h2><p class="note">Porción de la producción estimada que ya tiene precio.</p><div class="legend">${m?`<span><i style="background:var(--me)"></i>${esc(S.emp)}</span>`:''}<span><i style="background:var(--grp)"></i>Grupo</span></div><div class="pbw">`+
+  rowsV.map(x=>`<div class="pbr${x.tot?' tot':''}"><span class="nm">${esc(x.l)}</span><div>${m?pb(x.m,'me'):''}${pb(x.g,'')}</div></div>`).join('')+`</div>`;
+ // canasta por empresa
+ const names=[...new Set(g.map(o=>o.e))].sort((a,b)=>(a===S.emp?-1:b===S.emp?1:a.localeCompare(b,'es')));
+ const rowsC=[{n:'Grupo',a:(canMix(g)||{}).a,cls:'tot'},...names.map(e=>({n:e,a:(canMix(g.filter(o=>o.e===e))||{}).a,cls:e===S.emp?'me':''}))];
+ h+=`<h2>Canasta de granos por empresa (% de las tn)</h2><p class="note">Cada barra suma 100% de las toneladas estimadas de la empresa. Una barra vacía indica que todavía no informó rindes.</p>${legK(CANK,CANL,PALC)}`+stkSimple(rowsC,CANK,CANL,PALC);
+ // evolución
+ const rounds=ROUNDS,gM=rounds.map(r=>canMix(rowsR(r))),mM=S.emp?rounds.map(r=>{const x=rowsE(r,S.emp);return x.length?canMix(x):null}):null;
+ h+=`<h2>Canasta ronda por ronda · Grupo</h2><p class="note">Las rondas sin rindes cargados quedan vacías.</p>${legK(CANK,CANL,PALC)}<div class="chart" id="cc0"></div>`;
+ if(mM)h+=`<h2>Canasta ronda por ronda · ${esc(S.emp)}</h2><div class="chart" id="cc1"></div>`;
+ setTimeout(()=>{const q=id=>document.getElementById(id);if(q('cc0'))q('cc0').innerHTML=stackCols(q('cc0'),rounds,gM,'Canasta del grupo',CANK,CANL,PALC,()=>false);
+  if(q('cc1'))q('cc1').innerHTML=stackCols(q('cc1'),rounds,mM,'Canasta de mi empresa',CANK,CANL,PALC,()=>false)},0);
+ return h}
+// ---- comparativo: distribución de superficie por cultivo ----
+function vComparativo(){let h=vComparativo0();const rs=rsSel();
+ h+=`<h2>Distribución de superficie por cultivo</h2><p class="note">100% = superficie física. Los cultivos de 2da (rayados) se siembran sobre el trigo y otros de invierno, que por eso no se suman.</p>${legK(SUMK,SUML,PALK,is2)}`;
+ const rows=[...rs.map(r=>({n:'Grupo · '+rl(r),a:(mixOf(rowsR(r))||{}).a,cls:'tot'})),...(hasMe()?rs.map(r=>{const x=rowsE(r,S.emp);return{n:S.emp+' · '+rl(r),a:x.length?(mixOf(x)||{}).a:null,cls:'me'}}):[])];
+ return h+stkSimple(rows,SUMK,SUML,PALK,is2)}
 function closeDetail(){S.det=null;const sh=document.getElementById('sheet');sh.classList.remove('on');sh.innerHTML='';document.body.style.overflow=''}
 // ---- armado ----
-const TABS=[['resumen','Resumen',vResumen],['cultivos','Cultivos',vCultivos],['empresas','Empresas',vEmpresas],['comercial','Comercial',vComercial],['comparativo','Comparativo',vComparativo],['historial','Historial',vHistorial]];
+const TABS=[['resumen','Resumen',vResumen],['cultivos','Cultivos',vCultivos],['empresas','Empresas',vEmpresas],['canasta','Canasta',vCanasta],['comercial','Comercial',vComercial],['comparativo','Comparativo',vComparativo],['historial','Historial',vHistorial]];
 function fillSel(){const r=document.getElementById('s-ronda');r.innerHTML=ROUNDS.slice().reverse().map(x=>`<option value="${x}">${rlong(x)}</option>`).join('');r.value=S.ronda;
  const e=document.getElementById('s-emp');e.innerHTML=`<option value="">Solo el grupo</option>`+EMPS.map(x=>`<option>${esc(x)}</option>`).join('');e.value=S.emp;e.className=S.emp?'me':'';
  const opt=`<option value="">Ninguna</option>`+ROUNDS.slice().reverse().filter(x=>x!==S.ronda).map(x=>`<option value="${x}">${rlong(x)}</option>`).join('');
