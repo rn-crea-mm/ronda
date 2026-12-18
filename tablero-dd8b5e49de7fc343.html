@@ -75,8 +75,16 @@ footer{margin-top:28px;color:var(--mut);font-size:.78rem;line-height:1.5;max-wid
 .hide{display:none!important}
 .tap{cursor:pointer;transition:box-shadow .15s,transform .1s}.tap:hover{box-shadow:0 2px 12px rgba(0,0,0,.12)}.tap:active{transform:scale(.99)}.tap:focus-visible{outline:2px solid var(--me)}
 .more{margin:8px 0 0;font-size:.8rem;font-weight:600;color:var(--me);text-align:right}
-#sheet{position:fixed;inset:0;z-index:20;background:rgba(10,15,25,.55);display:none;overflow-y:auto;-webkit-overflow-scrolling:touch}
-#sheet.on{display:block}
+#sheet,#cmpsheet{position:fixed;inset:0;z-index:20;background:rgba(10,15,25,.55);display:none;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#sheet.on,#cmpsheet.on{display:block}
+#cmpsheet{z-index:30}
+#cmpbtn{appearance:none;display:block;width:100%;margin-top:8px;text-align:left;border:1px dashed var(--gold);background:var(--card);color:var(--hd);border-radius:10px;padding:.6rem .8rem;font:inherit;font-size:.86rem;cursor:pointer}
+#cmpbtn b{color:var(--hd)}#cmpbtn span{float:right;color:var(--gold);font-weight:700}#cmpbtn.on{border-style:solid;background:#fbf6e8}
+.cmpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr));gap:8px;margin:10px 0}
+.cmpl button{appearance:none;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:.65rem .8rem;font:inherit;cursor:pointer;display:flex;gap:8px;align-items:center}
+.cmpl button i{width:18px;height:18px;border:2px solid var(--line);border-radius:5px;flex:none;display:inline-block;text-align:center;line-height:14px;font-style:normal;font-size:.8rem;color:#fff}
+.cmpl button[aria-pressed=true]{border-color:var(--hd);background:#eef3fa;font-weight:600}
+.cmpl button[aria-pressed=true] i{background:var(--hd);border-color:var(--hd)}
 .panel{background:var(--bg);min-height:100%;padding:0 12px 40px}
 @media(min-width:900px){.panel{max-width:920px;margin:24px auto;min-height:0;border-radius:16px;padding:0 18px 28px}}
 .sh-h{position:sticky;top:0;z-index:3;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 0 10px;border-bottom:1px solid var(--line)}
@@ -165,10 +173,12 @@ footer{border-top:1px solid var(--line);padding-top:14px}
   <label class="cmp">Comparar con<select id="s-c1"></select></label>
   <label class="cmp">Comparar con (2)<select id="s-c2"></select></label>
  </div>
+ <button id="cmpbtn" type="button"></button>
 </div>
 <nav class="tabs" role="tablist" id="tabs"></nav>
 <main id="view"></main>
 <div id="sheet" role="dialog" aria-modal="true"></div>
+<div id="cmpsheet" role="dialog" aria-modal="true"></div>
 <footer id="foot"></footer>
 </div>
 <script>
@@ -201,13 +211,15 @@ function stV(rows,v){const a=v.c.map(k=>stC(rows,k));const sum=f=>a.reduce((x,y)
  return{sup,prod,vol,ing,rinde:wavg('rinde','sup'),ventas:wavg('ventas','sup'),precio,pot:prod*(precio||0),pctv:prod>0?volR/prod:null,ingha:sup>0?ing/sup:null,parts:a}}
 const supAll=rows=>rows.reduce((x,o)=>x+o.tot,0), fisAll=rows=>rows.reduce((x,o)=>x+o.fis,0);
 // ---- estado ----
-const S={ronda:ROUNDS[ROUNDS.length-1],c1:'',c2:'',emp:'',tab:'resumen',cv:'trigo',met:'rinde'};
+const S={cmp:[],ronda:ROUNDS[ROUNDS.length-1],c1:'',c2:'',emp:'',tab:'resumen',cv:'trigo',met:'rinde'};
 try{const e=localStorage.getItem('rn_empresa');if(e&&EMPS.includes(e))S.emp=e}catch(e){}
 function defaultsFor(r){const i=ROUNDS.indexOf(r);S.c1=i>0?ROUNDS[i-1]:'';const ly=(+r.slice(0,4)-1)+r.slice(4);S.c2=ROUNDS.includes(ly)?ly:''}
 defaultsFor(S.ronda);
-const rowsR=r=>byR[r]||[];
-const rowsE=(r,e)=>rowsR(r).filter(o=>o.e===e);
-const G=()=>rowsR(S.ronda), M=()=>S.emp?rowsE(S.ronda,S.emp):[];
+const cmpNames=()=>S.cmp.filter(e=>e!==S.emp);
+const rowsR=r=>{const a=byR[r]||[];if(!S.cmp.length)return a;const n=cmpNames();return a.filter(o=>n.includes(o.e))};
+const rowsL=r=>{const a=byR[r]||[];if(!S.cmp.length)return a;return a.filter(o=>S.cmp.includes(o.e)||o.e===S.emp)};
+const rowsE=(r,e)=>(byR[r]||[]).filter(o=>o.e===e);
+const G=()=>rowsR(S.ronda), gL=()=>rowsL(S.ronda), M=()=>S.emp?rowsE(S.ronda,S.emp):[];
 const hasMe=()=>S.emp&&M().length>0;
 // ---- helpers de presentación ----
 function dl(a,b,o={}){if(a==null||b==null)return'<span class="zero">–</span>';const d=a-b;const dd=o.d??1;const cls=o.neutral||Math.abs(d)<1e-9?'zero':((o.inv?d<0:d>0)?'good':'bad');
@@ -224,8 +236,8 @@ function vResumen(){const g=G(),m=hasMe()?M():null;let h=meNotice();
  const leadM=m?CROPS.map(c=>({c,s:m.reduce((x,o)=>x+o[c.k][0],0)})).sort((a,b)=>b.s-a.s)[0]:null;
  const k=(l,v,u,mine,tap)=>`<div class="kpi${tap?' tap':''}"${tap?` data-sup="1" role="button" tabindex="0" aria-label="Ver superficie por empresa y rotación"`:''}><div class="l">${l}</div><div class="v">${v}<small>${u||''}</small></div>${mine?`<div class="m">${mine}</div>`:''}${tap?'<div class="hint">Ver por empresa y rotación ›</div>':''}</div>`;
  h+=`<div class="kpis">`+
-  k('Superficie sembrada',nf(sS),'has',m?`${nf(eS)} has <span>· ${pc(eS/sS,1)} del grupo</span>`:'',1)+
-  k('Superficie física',nf(sF),'has',m?`${nf(eF)} has <span>· ${pc(eF/sF,1)} del grupo</span>`:'',1)+
+  k('Superficie sembrada',nf(sS),'has',m?`${nf(eS)} has <span>· ${S.cmp.length?`prom. elegidas ${nf(sS/Math.max(1,new Set(g.map(o=>o.e)).size))}`:pc(eS/sS,1)+' del grupo'}</span>`:'',1)+
+  k('Superficie física',nf(sF),'has',m?`${nf(eF)} has <span>· ${S.cmp.length?`prom. elegidas ${nf(sF/Math.max(1,new Set(g.map(o=>o.e)).size))}`:pc(eF/sF,1)+' del grupo'}</span>`:'',1)+
   k('Intensidad de uso',nf(sS/sF,2),'',m?`${nf(eS/eF,2)} <span>· ${dl(eS/eF,sS/sF,{d:2})} vs. grupo</span>`:'',1)+
   k('Empresas informadas',nf(g.length),'','')+
   k('Cultivo líder',esc(lead.c.l),'',leadM?`${esc(leadM.c.l)} <span>· el tuyo</span>`:'')+`</div>`;
@@ -250,7 +262,7 @@ function vResumen(){const g=G(),m=hasMe()?M():null;let h=meNotice();
 const METS=[{k:'rinde',l:'Rinde',u:'qq/ha',d:1},{k:'ventas',l:'Ventas',u:'qq/ha',d:1},{k:'pctv',l:'% vendido',u:'',d:1,pct:1},{k:'precio',l:'Precio',u:'u$s/tn',d:0},{k:'sup',l:'Superficie',u:'has',d:0}];
 function vCultivos(){const v=VIEWS.find(x=>x.k===S.cv)||VIEWS[0];const g=G();let h=meNotice();
  h+=chips(VIEWS,v.k,'cv');
- const rows=[...new Set(g.map(o=>o.e))].map(e=>({e,s:stV(g.filter(o=>o.e===e),v)})).filter(x=>x.s.sup>0);
+ const gl=gL();const rows=[...new Set(gl.map(o=>o.e))].map(e=>({e,s:stV(gl.filter(o=>o.e===e),v)})).filter(x=>x.s.sup>0);
  const tot=stV(g,v);const met=METS.find(m=>m.k===S.met)||METS[0];
  const val=(s)=>met.pct?(s.pctv!=null?s.pctv*100:null):s[met.k];
  const sorted=rows.slice().sort((a,b)=>(val(b.s)??-1)-(val(a.s)??-1));
@@ -262,7 +274,7 @@ function vCultivos(){const v=VIEWS.find(x=>x.k===S.cv)||VIEWS[0];const g=G();let
   `<tr class="tot"><td>Grupo (prom. ponderado)</td><td>${nf(tot.sup)}</td><td>${nf(tot.rinde,1)}</td><td>${nf(tot.ventas,1)}</td><td>${pc(tot.pctv,1)}</td><td>${nf(tot.precio,0)}</td><td></td></tr></tbody></table></div>`;
  return h}
 // ---- vista: EMPRESAS (superficie, rotación, canasta) ----
-function vEmpresas(){const g=G();let h=meNotice();
+function vEmpresas(){const g=gL();let h=meNotice();
  const names=[...new Set(g.map(o=>o.e))].sort((a,b)=>a.localeCompare(b,'es'));
  const eo=names.map(e=>({e,rs:g.filter(o=>o.e===e)}));const tS=supAll(g),tF=fisAll(g);
  h+=`<h2>Superficie por empresa</h2><div class="tw"><table><thead><tr><th>Empresa</th><th>Sup. sembrada</th><th>Sup. física</th><th>% del total</th><th>Intensidad</th></tr></thead><tbody>`+
@@ -376,7 +388,7 @@ function detailHTML(v){const g=G(),m=hasMe()?M():null;const A=stV(g,v),B=m?stV(m
  if(S.c1||S.c2){h+=cmpMini('Grupo frente a otras rondas',r=>rowsR(r),v);if(S.emp)h+=cmpMini(esc(S.emp)+' frente a otras rondas',r=>rowsE(r,S.emp),v);}
  else h+=`<p class="note">Elegí una ronda en “Comparar con” (en Comparativo) para ver la comparación entre rondas.</p>`;
  // ranking
- const emps=[...new Set(g.map(o=>o.e))].map(e=>({e,s:stV(g.filter(o=>o.e===e),v)})).filter(x=>x.s.sup>0).sort((a,b)=>(b.s.rinde??-1)-(a.s.rinde??-1));
+ const gl_=gL();const emps=[...new Set(gl_.map(o=>o.e))].map(e=>({e,s:stV(gl_.filter(o=>o.e===e),v)})).filter(x=>x.s.sup>0).sort((a,b)=>(b.s.rinde??-1)-(a.s.rinde??-1));
  const mx=Math.max(...emps.map(x=>x.s.rinde||0),A.rinde||0,1);
  h+=`<h2>Ranking de rinde por empresa</h2><p class="note">La línea negra es el promedio del grupo.</p><div class="rk">`+emps.map((x,i)=>`<div class="i ${x.e===S.emp?'me':''}"><span class="p">${i+1}</span><span class="nm">${esc(x.e)}</span><span class="vv">${nf(x.s.rinde,1)}<small style="font:.7rem system-ui;color:var(--mut)"> qq/ha</small></span><div class="b"><i style="width:${x.s.rinde==null?0:Math.max(1.5,x.s.rinde/mx*100)}%"></i><u style="left:${(A.rinde||0)/mx*100}%"></u></div></div>`).join('')+`</div>`;
  // barras por empresa
@@ -413,8 +425,8 @@ function stackCols(el,rounds,data,title,KS=SUMK,LB=SUML,PL=PALK,hz=is2){const w=
  return s+'</svg>'}
 function supHTML(){const g=G(),m=hasMe()?M():null;
  let h=`<div class="sh-h"><div><div class="sub" style="margin:0">Detalle · ${rlong(S.ronda)}</div><h2 style="margin:0;font-size:1.25rem">Superficie informada y rotación de cultivos</h2></div><button class="x" data-close aria-label="Cerrar">✕</button></div>`+meNotice();
- const names=[...new Set(g.map(o=>o.e))];
- const eo=names.map(e=>{const rs=g.filter(o=>o.e===e);return{e,rs,s:supAll(rs),f:fisAll(rs)}}).sort((a,b)=>b.f-a.f);
+ const names=[...new Set(gL().map(o=>o.e))];
+ const eo=names.map(e=>{const rs=gL().filter(o=>o.e===e);return{e,rs,s:supAll(rs),f:fisAll(rs)}}).sort((a,b)=>b.f-a.f);
  const tS=supAll(g),tF=fisAll(g),mxF=Math.max(...eo.map(x=>x.f),1);
  h+=`<h2>Superficie física por empresa</h2><p class="note">Superficie bajo cultivo de verano informada por cada empresa.</p><div class="rk">`+
   eo.map((x,i)=>`<div class="i ${x.e===S.emp?'me':''}" style="cursor:default"><span class="p">${i+1}</span><span class="nm">${esc(x.e)}</span><span class="vv">${nf(x.f)}<small style="font:.7rem system-ui;color:var(--mut)"> has</small></span><div class="b"><i style="width:${Math.max(1.5,x.f/mxF*100)}%"></i></div></div>`).join('')+`</div>`;
@@ -474,8 +486,8 @@ function vCanasta(){const g=G(),m=hasMe()?M():null;let h=meNotice();const rs=rsS
  h+=`<h2>% de la canasta vendido / con precio</h2><p class="note">Porción de la producción estimada que ya tiene precio.</p><div class="legend">${m?`<span><i style="background:var(--me)"></i>${esc(S.emp)}</span>`:''}<span><i style="background:var(--grp)"></i>Grupo</span></div><div class="pbw">`+
   rowsV.map(x=>`<div class="pbr${x.tot?' tot':''}"><span class="nm">${esc(x.l)}</span><div>${m?pb(x.m,'me'):''}${pb(x.g,'')}</div></div>`).join('')+`</div>`;
  // canasta por empresa
- const names=[...new Set(g.map(o=>o.e))].sort((a,b)=>(a===S.emp?-1:b===S.emp?1:a.localeCompare(b,'es')));
- const rowsC=[{n:'Grupo',a:(canMix(g)||{}).a,cls:'tot'},...names.map(e=>({n:e,a:(canMix(g.filter(o=>o.e===e))||{}).a,cls:e===S.emp?'me':''}))];
+ const names=[...new Set(gL().map(o=>o.e))].sort((a,b)=>(a===S.emp?-1:b===S.emp?1:a.localeCompare(b,'es')));
+ const rowsC=[{n:'Grupo',a:(canMix(g)||{}).a,cls:'tot'},...names.map(e=>({n:e,a:(canMix(gL().filter(o=>o.e===e))||{}).a,cls:e===S.emp?'me':''}))];
  h+=`<h2>Canasta de granos por empresa (% de las tn)</h2><p class="note">Cada barra suma 100% de las toneladas estimadas de la empresa. Una barra vacía indica que todavía no informó rindes.</p>${legK(CANK,CANL,PALC)}`+stkSimple(rowsC,CANK,CANL,PALC);
  // evolución
  const rounds=ROUNDS,gM=rounds.map(r=>canMix(rowsR(r))),mM=S.emp?rounds.map(r=>{const x=rowsE(r,S.emp);return x.length?canMix(x):null}):null;
@@ -501,6 +513,8 @@ const GMAP={'Andresito':['Andresito'],'CIGRA ZC':['CIGRA Centro-Sur'],'CIGRA ZS'
 S.gc=GCAMP[GCAMP.length-1];
 const gMine=()=>S.emp?(GMAP[S.emp]||[]):[];
 const gGrp=c=>G2.filter(o=>o.c===c&&o.z===0);
+const gSel=()=>{const s=new Set();cmpNames().forEach(e=>(GMAP[e]||[]).forEach(n=>s.add(n)));return s};
+const gB=(c,k)=>{let a=gGrp(c);if(k)a=a.filter(o=>o.k===k);if(!S.cmp.length)return a;const s=gSel();const b=a.filter(o=>s.has(o.e));return b};
 const gMy=c=>{const m=gMine();return m.length?G2.filter(o=>o.c===c&&m.includes(o.e)):[]};
 function gAgg(rows){let ig=0,s=0,f=0,p=0,ing=0,gdv=0,gdf=0,mb=0,mc=0,aa=0,cd=0;rows.forEach(o=>{ig+=o.p*(o.pv>0?o.pv+FLG:0);s+=o.s;if(o.ep!==2)f+=o.s;p+=o.p;ing+=o.ing;gdv+=o.gdv;gdf+=o.gdf;mb+=o.mb;mc+=o.mc;aa+=o.aa;cd+=o.cd});
  const d=(x,b)=>b>0?x/b:null;
@@ -515,7 +529,7 @@ function gCrop(rows){let s=0,p=0,ing=0,gdv=0,gdf=0,mb=0,mc=0,aa=0,cd=0,pvn=0,pcn
 const FLG=30;
 const GCOST=[['arr','Arrendamiento'],['ger','Gerenciamiento'],['lab','Labores'],['cos','Cosecha'],['sem','Semillas'],['fer','Fertilizantes'],['her','Herbicidas'],['otr','Otros insumos y seguros']];
 function gPrices(c,cp){const g=gGrp(c);const items=GCK.map(k=>{const a=gCrop(g.filter(o=>o.k===k));if(!(a.s>0)||k==='Otros')return null;const b=cp?gCrop(gGrp(cp).filter(o=>o.k===k)):null;return{k,a,b}}).filter(Boolean);
- return`<h2>Precios con los que se calcula el margen</h2><p class="note">Precio de mercado a cosecha en U$S por tonelada, igual para todas las empresas del grupo. Los márgenes se calculan sobre el VNR, que es este precio menos ${FLG} U$S/tn de fletes y gastos de comercialización. El stock sin vender se valúa a la pizarra del 30/9 menos ese mismo descuento.</p><div class="pr">`+
+ return`<h2>Precios con los que se calcula el margen</h2><p class="note nolabel">Precio de mercado a cosecha en U$S por tonelada, igual para todas las empresas del grupo. Los márgenes se calculan sobre el VNR, que es este precio menos ${FLG} U$S/tn de fletes y gastos de comercialización. El stock sin vender se valúa a la pizarra del 30/9 menos ese mismo descuento.</p><div class="pr">`+
   items.map(x=>{const dd=x.b&&x.b.pm>0?(x.a.pm/x.b.pm-1):null;return`<div class="pc"><b>${GCL[x.k]}</b><span class="v">${nf(x.a.pm,0)}</span><small>U$S/tn · mercado</small>${dd==null?'':`<small class="${dd>0?'good':dd<0?'bad':'zero'}">${sg(dd*100,1)}% vs. ${cp}</small>`}${x.a.piz?`<small>Pizarra 30/9: ${nf(x.a.piz,0)}</small>`:''}</div>`}).join('')+`</div>`}
 function gCards(c,cp,mr,gr){const m=mr.length>0;
  const row=(l,a,b,f,d,o={})=>`<span class="n">${l}</span><span class="r me">${m?(a==null?'–':f(a,d)):''}</span><span class="r">${b==null?'–':f(b,d)}</span><span class="r">${m&&!o.nodl?(a==null?'<span class="zero">–</span>':dl(a,b,{d:o.dd??d,u:o.u,inv:o.inv})):''}</span>`;
@@ -524,7 +538,7 @@ function gCards(c,cp,mr,gr){const m=mr.length>0;
   return`<div class="card tap" data-gc="${esc(k)}" role="button" tabindex="0" aria-label="Ver detalle de ${esc(GCL[k])}"><h3>${esc(GCL[k])}<small>${nf(A.s)} has · ${A.n} empresas</small></h3><div class="m3"><span class="h">&nbsp;</span><span class="h r">${m?'Mi empresa':'—'}</span><span class="h r">Grupo</span><span class="h r">${m?'Dif.':''}</span>`+
    row('Rinde tn/ha',b.rinde,A.rinde,nn,2)+row('Precio mercado',b.pm,A.pm,nn,0,{nodl:1})+row('Ingreso U$S/ha',b.ing,A.ing,nn,0)+row('Costo U$S/ha',b.cost,A.cost,nn,0,{inv:1})+row('Costo U$S/tn',b.costTn,A.costTn,nn,0,{inv:1})+row('Marg. contrib.',b.mc,A.mc,nn,0)+`</div><p class="more">Tocá para ver el detalle ›</p></div>`}).join('')+`</div>`}
 function gdetHTML(k){const c=S.gc,ci=GCAMP.indexOf(c),cp=ci>0?GCAMP[ci-1]:null;
- const gr=gGrp(c).filter(o=>o.k===k),mr=gMy(c).filter(o=>o.k===k);const A=gCrop(gr),B=mr.length?gCrop(mr):null,P=cp?gCrop(gGrp(cp).filter(o=>o.k===k)):null;const m=!!B;
+ const gall=gGrp(c).filter(o=>o.k===k),mr=gMy(c).filter(o=>o.k===k);let gr=gB(c,k);const fb=!gr.length;if(fb)gr=gall;const A=gCrop(gr),B=mr.length?gCrop(mr):null,P=cp?gCrop(gB(cp,k)):null;const m=!!B;
  let h=`<div class="sh-h"><div><div class="sub" style="margin:0">Gestión ${c} · detalle del cultivo</div><h2 style="margin:0;font-size:1.25rem">${esc(GCL[k])}</h2></div><button class="x" data-close aria-label="Cerrar">✕</button></div>`;
  if(!S.emp)h+=`<div class="banner"><b>Elegí tu empresa</b> en el selector de arriba para ver tu resultado frente al grupo.</div>`;else if(!m)h+=`<div class="warn"><b>${esc(S.emp)}</b> no tiene este cultivo en el cierre ${c}. Abajo ves solo el grupo.</div>`;
  // precios
@@ -538,11 +552,11 @@ function gdetHTML(k){const c=S.gc,ci=GCAMP.indexOf(c),cp=ci>0?GCAMP[ci-1]:null;
  const sers=[...(m?[{n:S.emp,c:'var(--me)'}]:[]),{n:'Grupo',c:'var(--grp)'},...(P&&P.s>0?[{n:'Grupo '+cp,c:'#c9d1da'}]:[])];
  if(A.c_arr!=null&&(A.c_lab||A.c_sem||A.c_fer))h+=`<h2>Estructura del costo (U$S por ha)</h2>`+hbars(GCOST.map(x=>({l:x[1],v:[...(m?[B['c_'+x[0]]]:[]),A['c_'+x[0]],...(P&&P.s>0?[P['c_'+x[0]]]:[])]})),sers,0);
  // ranking
- const emps=[...new Set(gr.map(o=>o.e))].map(e=>({e,a:gCrop(gr.filter(o=>o.e===e))})).sort((a,b)=>(b.a.mc??-1e9)-(a.a.mc??-1e9));
+ const emps=[...new Set(gall.map(o=>o.e))].map(e=>({e,a:gCrop(gall.filter(o=>o.e===e))})).sort((a,b)=>(b.a.mc??-1e9)-(a.a.mc??-1e9));
  const mx=Math.max(...emps.map(x=>Math.abs(x.a.mc||0)),Math.abs(A.mc||0),1);
  h+=`<h2>Ranking de empresas · margen de contribución (U$S/ha)</h2><p class="note">La línea negra es el promedio del grupo.</p><div class="rk">`+emps.map((x,i)=>`<div class="i ${gMine().includes(x.e)?'me':''}" style="cursor:default"><span class="p">${i+1}</span><span class="nm">${esc(x.e)}</span><span class="vv" style="${x.a.mc<0?'color:#b3261e':''}">${nf(x.a.mc)}<small style="font:.7rem system-ui;color:var(--mut)"> · ${nf(x.a.rinde,1)} tn/ha</small></span><div class="b"><i style="width:${Math.max(1.5,Math.abs(x.a.mc||0)/mx*100)}%;${x.a.mc<0?'background:#b3261e':''}"></i><u style="left:${Math.max(0,(A.mc||0))/mx*100}%"></u></div></div>`).join('')+`</div>`;
  // evolución
- const cs=GCAMP.filter(x=>G2.some(o=>o.c===x&&o.z===0&&o.k===k)),gS=cs.map(x=>gCrop(gGrp(x).filter(o=>o.k===k))),mS=S.emp?cs.map(x=>{const r=gMy(x).filter(o=>o.k===k);return r.length?gCrop(r):null}):null;
+ const cs=GCAMP.filter(x=>G2.some(o=>o.c===x&&o.z===0&&o.k===k)),gS=cs.map(x=>gCrop(gB(x,k))),mS=S.emp?cs.map(x=>{const r=gMy(x).filter(o=>o.k===k);return r.length?gCrop(r):null}):null;
  const ev=[['Margen de contribución (U$S/ha)','mc',1,0],['Rinde (tn/ha)','rinde',1,2],['Precio de mercado (U$S/tn)','pm',1,0]];
  h+=`<h2>Evolución campaña por campaña</h2>${legend()}`+ev.map((x,i)=>`<h2 style="font-size:.9rem;margin:10px 0 4px;font-weight:500">${x[0]}</h2><div class="chart" id="gd${i}"></div>`).join('');
  setTimeout(()=>ev.forEach((x,i)=>{const el=document.getElementById('gd'+i);if(!el)return;const se=[{c:'var(--grp)',v:gS.map(s=>s[x[1]]==null?null:s[x[1]])},...(mS&&x[1]!=='pm'?[{c:'var(--me)',v:mS.map(s=>s&&s[x[1]]!=null?s[x[1]]:null)}]:[])];
@@ -551,24 +565,25 @@ function gdetHTML(k){const c=S.gc,ci=GCAMP.indexOf(c),cp=ci>0?GCAMP[ci-1]:null;
  return h}
 function openG(k){S.det='__g:'+k;const sh=document.getElementById('sheet');sh.innerHTML='<div class="panel">'+gdetHTML(k)+'</div>';sh.classList.add('on');sh.scrollTop=0;document.body.style.overflow='hidden'}
 function vGestiones(){const c=S.gc,ci=GCAMP.indexOf(c),cp=ci>0?GCAMP[ci-1]:null;
- const gr=gGrp(c),A=gAgg(gr),Ap=cp?gAgg(gGrp(cp)):null;const mr=gMy(c),m=mr.length?gAgg(mr):null,mp=cp&&gMy(cp).length?gAgg(gMy(cp)):null;
+ const gall=gGrp(c);let gr=gB(c);const fbk=!gr.length;if(fbk)gr=gall;const A=gAgg(gr),Ap=cp?gAgg(gB(cp)):null;const mr=gMy(c),m=mr.length?gAgg(mr):null,mp=cp&&gMy(cp).length?gAgg(gMy(cp)):null;
  let h=chips(GCAMP.slice(-8).reverse().map(x=>({k:x,l:'Campaña '+x})),c,'gc');
+ if(fbk)h+=`<div class="warn nolabel">Ninguna de las empresas elegidas tiene cierre de gestión en la campaña ${c} (o están en la zona Norte, fuera del benchmark). Se muestra el grupo completo.</div>`;
  if(!S.emp)h+=`<div class="banner"><b>Elegí tu empresa</b> arriba para ver tu cierre de gestión frente al grupo.</div>`;
  else if(!m)h+=`<div class="warn"><b>${esc(S.emp)}</b> no tiene el cierre de la campaña ${c} cargado en la base de gestiones. Abajo ves solo el grupo.</div>`;
- else if(GMAP[S.emp].some(n=>!gr.some(o=>o.e===n)))h+=`<p class="note">${esc(S.emp)} figura en la base de gestiones como ${esc(GMAP[S.emp].join(' + '))}${GMAP[S.emp].some(n=>n==='CIGRA Norte'||n==='GAGSA Norte')?' (zona Norte, fuera del grupo SSFe que se usa como benchmark)':''}.</p>`;
+ else if(GMAP[S.emp].some(n=>!gall.some(o=>o.e===n)))h+=`<p class="note">${esc(S.emp)} figura en la base de gestiones como ${esc(GMAP[S.emp].join(' + '))}${GMAP[S.emp].some(n=>n==='CIGRA Norte'||n==='GAGSA Norte')?' (zona Norte, fuera del grupo SSFe que se usa como benchmark)':''}.</p>`;
  h+=gPrices(c,cp);
  h+=`<p class="note">Cierre de gestión ${c} · benchmark: ${A.n} empresas de la zona SSFe, ${nf(A.s)} ha de cultivo y ${nf(A.f)} ha físicas. Resultados en U$S por hectárea física (superficie sin soja 2ª ni maíz 2ª), ponderados por superficie; por cultivo, en U$S por hectárea sembrada.</p>`;
  const k=(l,v,u,mine,sub)=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}<small>${u||''}</small></div>${sub?`<div class="ks">${sub}</div>`:''}${mine?`<div class="m">${mine}</div>`:''}</div>`;
  const sb=(l,f,d,u)=>`${l} <b>${nf(A[f],d)}</b>${m?` · mía <b>${nf(m[f],d)}</b>`:''} ${u}`;
  const kd=(f,d,u)=>m?`${nf(m[f],d)}${u||''} <span>· ${dl(m[f],A[f],{d,u:u?' pp':''})} vs. grupo</span>`:'';
  h+=`<div class="kpis">`+
-  k('Superficie física',nf(A.f),'has',m?`${nf(m.f)} has <span>· ${pc(m.f/A.f,1)} del grupo</span>`:'',sb('Sup. sembrada','s',0,'has'))+
+  k('Superficie física',nf(A.f),'has',m?`${nf(m.f)} has${S.cmp.length?'':` <span>· ${pc(m.f/A.f,1)} del grupo</span>`}`:'',sb('Sup. sembrada','s',0,'has'))+
   k('Ingreso neto',nf(A.ingF),'U$S/ha',kd('ingF',0),sb('Ingreso bruto','igF',0,'U$S/ha'))+
   k('Margen bruto',nf(A.mbF),'U$S/ha',kd('mbF',0),sb('Costo directo','costF',0,'U$S/ha'))+
   k('Margen de contribución',nf(A.mcF),'U$S/ha',kd('mcF',0),sb('Tenencia de productos','tenF',0,'U$S/ha'))+
   k('Rentabilidad operativa',nf(A.ro*100,1),'%',m?`${nf(m.ro*100,1)}% <span>· ${dl(m.ro*100,A.ro*100,{d:1,u:' pp'})} vs. grupo</span>`:'',sb('Activo arriesgado','aaF',0,'U$S/ha'))+`</div>`;
  // posición
- const emps=[...new Set(gr.map(o=>o.e))].map(e=>({e,a:gAgg(gr.filter(o=>o.e===e))}));
+ const emps=[...new Set(gall.map(o=>o.e))].map(e=>({e,a:gAgg(gall.filter(o=>o.e===e))}));
  const byMC=emps.slice().sort((a,b)=>(b.a.mcF??-1e9)-(a.a.mcF??-1e9)),byRO=emps.slice().sort((a,b)=>(b.a.ro??-1e9)-(a.a.ro??-1e9));
  const mn=gMine().filter(n=>emps.some(x=>x.e===n));
  if(m&&mn.length===1){const p1=byMC.findIndex(x=>x.e===mn[0])+1,p2=byRO.findIndex(x=>x.e===mn[0])+1;h+=`<div class="banner"><b>${esc(S.emp)}</b> quedó <b>${p1}.º de ${emps.length}</b> en margen de contribución por ha física y <b>${p2}.º de ${emps.length}</b> en rentabilidad operativa.</div>`}
@@ -583,7 +598,7 @@ function vGestiones(){const c=S.gc,ci=GCAMP.indexOf(c),cp=ci>0?GCAMP[ci-1]:null;
  h+=`<h2>Ranking de empresas · margen de contribución (U$S/ha física)</h2><p class="note">La línea negra es el promedio del grupo. A la derecha, la rentabilidad operativa de cada empresa.</p><div class="rk">`+
   byMC.map((x,i)=>`<div class="i ${gMine().includes(x.e)?'me':''}" style="cursor:default"><span class="p">${i+1}</span><span class="nm">${esc(x.e)}</span><span class="vv">${nf(x.a.mcF)}<small style="font:.7rem system-ui;color:var(--mut)"> · RO ${nf((x.a.ro||0)*100,1)}%</small></span><div class="b"><i style="width:${x.a.mcF>0?Math.max(1.5,x.a.mcF/mx*100):0}%"></i><u style="left:${(A.mcF||0)/mx*100}%"></u></div></div>`).join('')+`</div>`;
  // evolución
- const cs=GCAMP,gS=cs.map(x=>gAgg(gGrp(x))),mS=S.emp?cs.map(x=>{const r=gMy(x);return r.length?gAgg(r):null}):null;
+ const cs=GCAMP,gS=cs.map(x=>gAgg(gB(x))),mS=S.emp?cs.map(x=>{const r=gMy(x);return r.length?gAgg(r):null}):null;
  const ev=[['Margen de contribución (U$S/ha física)','mcF',1,0],['Rentabilidad operativa (%)','ro',100,1]];
  h+=`<h2>Evolución campaña por campaña</h2><p class="note">Cierres de gestión desde ${cs[0]} (la campaña 20-21 no se muestra por tener un solo cierre cargado). Las empresas del grupo cambiaron a lo largo de los años.</p>${legend()}`+ev.map((x,i)=>`<h2 style="font-size:.9rem;margin:10px 0 4px;font-weight:500">${x[0]}</h2><div class="chart" id="ge${i}"></div>`).join('');
  setTimeout(()=>ev.forEach((x,i)=>{const el=document.getElementById('ge'+i);if(!el)return;const se=[{c:'var(--grp)',v:gS.map(s=>s[x[1]]==null?null:s[x[1]]*x[2])},...(mS?[{c:'var(--me)',v:mS.map(s=>s&&s[x[1]]!=null?s[x[1]]*x[2]:null)}]:[])];
@@ -598,19 +613,34 @@ function fillSel(){const r=document.getElementById('s-ronda');r.innerHTML=ROUNDS
 function render(){const t=TABS.find(x=>x[0]===S.tab)||TABS[0];
  document.getElementById('tabs').innerHTML=TABS.map(x=>`<button role="tab" data-tab="${x[0]}" aria-selected="${x[0]===t[0]}">${x[1]}</button>`).join('');
  document.getElementById('view').innerHTML=t[2]();
- document.getElementById('sub').innerHTML=`Ronda ${rlong(S.ronda)} · ${G().length} empresas informaron`+(S.emp?` · viendo <b>${esc(S.emp)}</b> frente al grupo`:'');
+ document.getElementById('sub').innerHTML=`Ronda ${rlong(S.ronda)} · ${(byR[S.ronda]||[]).length} empresas informaron`+(S.emp?` · viendo <b>${esc(S.emp)}</b> frente al grupo`:'');
  const cmpOn=['comparativo'].includes(t[0]);document.querySelectorAll('.cmp').forEach(x=>x.classList.toggle('hide',!cmpOn));
  document.getElementById('foot').textContent=`Datos que cada empresa informó en la Ronda de Novedades de CREA Monte Maíz (${D.length} registros en ${ROUNDS.length} rondas). El grupo es el benchmark: promedios ponderados por superficie, igual que el panel ejecutivo del Excel. La información se actualiza cuando se carga una ronda nueva.`;
  try{history.replaceState(null,'','#'+t[0])}catch(e){}}
-document.addEventListener('click',e=>{if(e.target.closest('[data-close]')||e.target.id==='sheet'){closeDetail();return}const cr=e.target.closest('[data-crop]');if(cr){openDetail(cr.dataset.crop);return}const sp=e.target.closest('[data-sup]');if(sp){openSup();return}const gc=e.target.closest('[data-gc]');if(gc){openG(gc.dataset.gc);return}const t=e.target.closest('[data-tab]');if(t){S.tab=t.dataset.tab;render();window.scrollTo({top:0});return}
+
+function cmpLabel(){const n=cmpNames().length;return n===0?(S.cmp.length?'Sin empresas elegidas':'Todo el grupo'):n<=2?cmpNames().join(' + '):n+' empresas elegidas'}
+function updCmpBtn(){const b=document.getElementById('cmpbtn');if(!b)return;b.className=S.cmp.length?'on':'';b.innerHTML=`<span>Elegir ›</span>Comparar contra: <b>${esc(cmpLabel())}</b>`}
+function openCmp(){const sh=document.getElementById('cmpsheet');const all=EMPS.filter(e=>e!==S.emp);
+ sh.innerHTML=`<div class="panel"><div class="sh-h"><div><h2 style="margin:0;font-size:1.25rem">Comparar contra</h2></div><button class="x" data-cmpclose aria-label="Cerrar">✕</button></div>
+ <p class="note">${S.emp?`Tu empresa (<b>${esc(S.emp)}</b>) se compara contra las empresas que marques. `:'Elegí tu empresa arriba para comparar contra otras. '}Sin ninguna marcada, la comparación es contra todo el grupo. La selección vale para Ronda y Gestiones.</p>
+ <div class="chips"><button data-cmpall aria-pressed="${S.cmp.length===0}">Todo el grupo</button><button data-cmpnone>Marcar todas</button></div>
+ <div class="cmpl">${all.map(e=>`<button data-cmp="${esc(e)}" aria-pressed="${S.cmp.includes(e)}"><i>${S.cmp.includes(e)?'✓':''}</i>${esc(e)}</button>`).join('')}</div>
+ <p style="margin-top:14px"><button data-cmpclose style="appearance:none;border:0;background:var(--hd);color:#fff;border-radius:10px;padding:.8rem 1.2rem;font:inherit;width:100%;cursor:pointer">Listo · ver resultados</button></p></div>`;
+ sh.classList.add('on');document.body.style.overflow='hidden'}
+function closeCmp(){const sh=document.getElementById('cmpsheet');sh.classList.remove('on');document.body.style.overflow=S.det?'hidden':'';updCmpBtn();render();if(S.det)openAny(S.det)}
+function relabel(){const g=S.cmp.length?'Grupo elegido':null;if(!g)return;
+ ['view','sheet','sub'].forEach(id=>{const root=document.getElementById(id);if(!root)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const ns=[];while(w.nextNode())ns.push(w.currentNode);
+  ns.forEach(n=>{const v=n.nodeValue;if(!/[Gg]rupo/.test(v)||(n.parentElement&&n.parentElement.closest('.nolabel')))return;const nv=v.replace(/\b(Grupo|grupo)\b(?! elegido)/g,(m)=>m+' elegido');if(nv!==v)n.nodeValue=nv})})}
+new MutationObserver(()=>relabel()).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('click',e=>{if(e.target.closest('#cmpbtn')){openCmp();return}if(e.target.closest('[data-cmpclose]')||e.target.id==='cmpsheet'){closeCmp();return}const ca=e.target.closest('[data-cmp]');if(ca){const n=ca.dataset.cmp;S.cmp=S.cmp.includes(n)?S.cmp.filter(x=>x!==n):[...S.cmp,n];openCmp();return}if(e.target.closest('[data-cmpall]')){S.cmp=[];openCmp();return}if(e.target.closest('[data-cmpnone]')){S.cmp=EMPS.filter(x=>x!==S.emp);openCmp();return}if(e.target.closest('[data-close]')||e.target.id==='sheet'){closeDetail();return}const cr=e.target.closest('[data-crop]');if(cr){openDetail(cr.dataset.crop);return}const sp=e.target.closest('[data-sup]');if(sp){openSup();return}const gc=e.target.closest('[data-gc]');if(gc){openG(gc.dataset.gc);return}const t=e.target.closest('[data-tab]');if(t){S.tab=t.dataset.tab;render();window.scrollTo({top:0});return}
  const c=e.target.closest('[data-chip]');if(c){S[c.dataset.chip]=c.dataset.v;render();return}
  const r=e.target.closest('[data-emp]');if(r){S.emp=r.dataset.emp;try{localStorage.setItem('rn_empresa',S.emp)}catch(x){}fillSel();render();window.scrollTo({top:0})}});
 document.getElementById('s-ronda').onchange=e=>{S.ronda=e.target.value;defaultsFor(S.ronda);fillSel();render()};
-document.getElementById('s-emp').onchange=e=>{S.emp=e.target.value;try{if(S.emp)localStorage.setItem('rn_empresa',S.emp);else localStorage.removeItem('rn_empresa')}catch(x){}fillSel();render()};
+document.getElementById('s-emp').onchange=e=>{S.emp=e.target.value;S.cmp=S.cmp.filter(x=>x!==S.emp);updCmpBtn();try{if(S.emp)localStorage.setItem('rn_empresa',S.emp);else localStorage.removeItem('rn_empresa')}catch(x){}fillSel();render()};
 document.getElementById('s-c1').onchange=e=>{S.c1=e.target.value;render()};
 document.getElementById('s-c2').onchange=e=>{S.c2=e.target.value;render()};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&S.det)closeDetail();if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-crop],[data-sup],[data-gc]')){e.preventDefault();e.target.dataset.gc?openG(e.target.dataset.gc):e.target.dataset.sup?openSup():openDetail(e.target.dataset.crop)}});
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(S.tab==='historial')render();if(S.det)openAny(S.det)},200)});
 const h0=(location.hash||'').slice(1);if(TABS.some(x=>x[0]===h0))S.tab=h0;
-fillSel();render();setTimeout(()=>scrollTo(0,0),0);
+updCmpBtn();fillSel();render();setTimeout(()=>scrollTo(0,0),0);
 </script></body></html>
